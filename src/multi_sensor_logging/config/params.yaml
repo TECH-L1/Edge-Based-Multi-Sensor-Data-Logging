@@ -1,0 +1,24 @@
+# Multi-sensor logging node parameters
+# 변경 후 colcon build --symlink-install 실행
+
+/camera_node:
+  ros__parameters:
+    device:    0
+    fps:       30
+    width:     1280
+    height:    800
+    overlay:   true
+
+/imu_node:
+  ros__parameters:
+    port: auto
+    hz:   400.0
+
+/gps_node:
+  ros__parameters:
+    port: auto
+    baud: 921600
+
+/scout_node:
+  ros__parameters:
+    can_bitrate: 500000

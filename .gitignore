@@ -1,0 +1,9 @@
+build/
+install/
+log/
+sessions/
+__pycache__/
+*.pyc
+*.egg-info/
+.eggs/
+.claude/
