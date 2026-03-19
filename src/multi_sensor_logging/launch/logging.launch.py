@@ -72,7 +72,19 @@ def generate_launch_description() -> LaunchDescription:
         output="screen",
     )
 
+    foxglove_node = Node(
+        package="foxglove_bridge",
+        executable="foxglove_bridge",
+        name="foxglove_bridge",
+        parameters=[{
+            "port": 8765,
+            "address": "0.0.0.0",
+        }],
+        output="screen",
+    )
+
     return LaunchDescription([
         bag_record,
         TimerAction(period=1.0, actions=[imu_node, gps_node, camera_node, scout_node]),
+        TimerAction(period=2.0, actions=[foxglove_node]),
     ])
