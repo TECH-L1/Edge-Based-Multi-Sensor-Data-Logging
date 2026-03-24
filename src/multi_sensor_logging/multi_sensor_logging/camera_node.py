@@ -29,7 +29,7 @@ class CameraNode(Node):
 
         self.declare_parameter("session_dir", "")
         self.declare_parameter("device",      0)
-        self.declare_parameter("fps",         30)
+        self.declare_parameter("fps",         15)
         self.declare_parameter("width",       848)
         self.declare_parameter("height",      480)
 
@@ -99,7 +99,7 @@ class CameraNode(Node):
     def _open_writer(self, w: int, h: int) -> tuple[cv2.VideoWriter, Path]:
         """nvv4l2h264enc (HW) → mp4v (SW) → MJPG 순으로 VideoWriter 선택."""
         # 1순위: Jetson HW H.264 (NV12 포맷 — nvv4l2h264enc 요구사항)
-        hw_path = self._session_dir / f"camera_{self._ts}.mp4"
+        hw_path = self._session_dir / f"camera{self._device}_{self._ts}.mp4"
         gst_hw = (
             f"appsrc ! videoconvert ! video/x-raw,format=NV12 "
             f"! nvv4l2h264enc bitrate=8000000 preset-level=1 "
@@ -112,7 +112,7 @@ class CameraNode(Node):
         vw.release()
 
         # 2순위: SW MPEG-4
-        sw_path = self._session_dir / f"camera_{self._ts}.mp4"
+        sw_path = self._session_dir / f"camera{self._device}_{self._ts}.mp4"
         vw = cv2.VideoWriter(str(sw_path), cv2.VideoWriter_fourcc(*"mp4v"),
                              self._fps, (w, h))
         if vw.isOpened():
@@ -121,7 +121,7 @@ class CameraNode(Node):
         vw.release()
 
         # 3순위: MJPG AVI
-        avi_path = self._session_dir / f"camera_{self._ts}.avi"
+        avi_path = self._session_dir / f"camera{self._device}_{self._ts}.avi"
         vw = cv2.VideoWriter(str(avi_path), cv2.VideoWriter_fourcc(*"MJPG"),
                              self._fps, (w, h))
         if vw.isOpened():
@@ -179,7 +179,7 @@ class CameraNode(Node):
             pass
 
         vw, video_path = self._open_writer(w, h)
-        csv_path = self._session_dir / f"camera_timestamps_{self._ts}.csv"
+        csv_path = self._session_dir / f"camera_timestamps{self._device}_{self._ts}.csv"
 
         start_ns: int | None = None
         prev_log_ns: int = 0

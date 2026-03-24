@@ -9,6 +9,13 @@
     height:    800
     overlay:   true
 
+/camera_node2:
+  ros__parameters:
+    device:    2
+    fps:       30
+    width:     1280
+    height:    800
+
 /imu_node:
   ros__parameters:
     port: auto

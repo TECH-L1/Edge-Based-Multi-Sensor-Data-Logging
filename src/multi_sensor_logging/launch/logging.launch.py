@@ -2,11 +2,12 @@
 
 Starts:
   1. ros2 bag record  (/imu/data, /gps/fix, /camera/image_raw,
-                       /scout/velocity, /scout/status → MCAP)
+                       /camera2/image_raw, /scout/velocity, /scout/status → MCAP)
   2. imu_node         (VectorNav VN-100T, 400 Hz)
   3. gps_node         (u-blox EVK-M91, 10 Hz)
-  4. camera_node      (ArduCam 1280×800, 30 fps)
-  5. scout_node       (Scout Mini CAN, Protocol V2)
+  4. camera_node      (ArduCam /dev/video0, 1280x800 30fps)
+  5. camera_node2     (ArduCam /dev/video2, 1280x800 30fps)
+  6. scout_node       (Scout Mini CAN, Protocol V2)
 
 Parameters: share/multi_sensor_logging/config/params.yaml
 Output:     sessions/YYYYMMDD_HHMMSS/
@@ -31,7 +32,8 @@ def generate_launch_description() -> LaunchDescription:
     bag_record = ExecuteProcess(
         cmd=[
             "ros2", "bag", "record",
-            "/imu/data", "/gps/fix", "/camera/image_raw",
+            "/imu/data", "/gps/fix",
+            "/camera/image_raw", "/camera2/image_raw",
             "/scout/velocity", "/scout/status",
             "-o", f"{_SESSION_DIR}/bag",
             "--storage", "mcap",
@@ -64,6 +66,15 @@ def generate_launch_description() -> LaunchDescription:
         output="screen",
     )
 
+    camera_node2 = Node(
+        package="multi_sensor_logging",
+        executable="camera_node",
+        name="camera_node2",
+        parameters=[_PARAMS, {"session_dir": _SESSION_DIR}],
+        remappings=[("/camera/image_raw", "/camera2/image_raw")],
+        output="screen",
+    )
+
     scout_node = Node(
         package="multi_sensor_logging",
         executable="scout_node",
@@ -86,5 +97,6 @@ def generate_launch_description() -> LaunchDescription:
     return LaunchDescription([
         bag_record,
         TimerAction(period=1.0, actions=[imu_node, gps_node, camera_node, scout_node]),
+        TimerAction(period=3.0, actions=[camera_node2]),
         TimerAction(period=2.0, actions=[foxglove_node]),
     ])
