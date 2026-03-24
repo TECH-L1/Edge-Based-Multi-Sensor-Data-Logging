@@ -29,3 +29,10 @@
 /scout_node:
   ros__parameters:
     can_bitrate: 500000
+
+/ouster_node:
+  ros__parameters:
+    sensor_hostname: "169.254.80.145"
+    lidar_mode: "1024x10"
+    timestamp_mode: "TIME_FROM_ROS_TIME"
+    ptp_utc_tai_offset: -37.0

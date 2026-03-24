@@ -18,7 +18,7 @@ from datetime import datetime
 import rclpy
 from geometry_msgs.msg import Twist
 from rclpy.node import Node
-from sensor_msgs.msg import Image, Imu, NavSatFix
+from sensor_msgs.msg import Image, Imu, NavSatFix, PointCloud2
 from std_msgs.msg import String
 
 # ── ANSI 컬러 ──────────────────────────────────────────────────────────────
@@ -35,7 +35,7 @@ _CLEAR_LINE = "\033[2K"
 _HIDE_CURSOR= "\033[?25l"
 _SHOW_CURSOR= "\033[?25h"
 
-_NLINES = 23   # 대시보드 총 줄 수
+_NLINES = 27   # 대시보드 총 줄 수
 
 
 def _hz_color(hz: float, target: float) -> str:
@@ -63,24 +63,28 @@ class MonitorNode(Node):
     def __init__(self) -> None:
         super().__init__("monitor_node")
 
-        self.create_subscription(Imu,       "/imu/data",          self._cb_imu,    10)
-        self.create_subscription(NavSatFix, "/gps/fix",           self._cb_gps,    10)
-        self.create_subscription(Image,     "/camera/image_raw",  self._cb_cam,    10)
-        self.create_subscription(Twist,     "/scout/velocity",    self._cb_vel,    10)
-        self.create_subscription(String,    "/scout/status",      self._cb_status, 10)
+        self.create_subscription(Imu,          "/imu/data",          self._cb_imu,    10)
+        self.create_subscription(NavSatFix,    "/gps/fix",           self._cb_gps,    10)
+        self.create_subscription(Image,        "/camera/image_raw",  self._cb_cam,    10)
+        self.create_subscription(Twist,        "/scout/velocity",    self._cb_vel,    10)
+        self.create_subscription(String,       "/scout/status",      self._cb_status, 10)
+        self.create_subscription(PointCloud2,  "/points",            self._cb_lidar,  10)
 
-        self._imu: Imu | None         = None
-        self._gps: NavSatFix | None   = None
+        self._imu: Imu | None            = None
+        self._gps: NavSatFix | None      = None
         self._cam_w   = 0
         self._cam_h   = 0
         self._cam_enc = ""
-        self._scout_vel: Twist | None = None
-        self._scout_status: dict      = {}
+        self._scout_vel: Twist | None    = None
+        self._scout_status: dict         = {}
+        self._lidar_pts  = 0
+        self._lidar_fields: list[str]    = []
 
         self._imu_rate   = RateCounter(window=100)
         self._gps_rate   = RateCounter(window=20)
         self._cam_rate   = RateCounter(window=30)
         self._scout_rate = RateCounter(window=20)
+        self._lidar_rate = RateCounter(window=20)
 
         self._lock  = threading.Lock()
         self._first = True
@@ -119,25 +123,35 @@ class MonitorNode(Node):
             except Exception:
                 pass
 
+    def _cb_lidar(self, msg: PointCloud2) -> None:
+        with self._lock:
+            self._lidar_pts = msg.width * msg.height
+            self._lidar_fields = [f.name for f in msg.fields]
+            self._lidar_rate.tick()
+
     # ── 대시보드 렌더링 ───────────────────────────────────────────────────────
 
     def _refresh(self) -> None:
         with self._lock:
-            imu        = self._imu
-            gps        = self._gps
-            imu_hz     = self._imu_rate.hz
-            gps_hz     = self._gps_rate.hz
-            cam_hz     = self._cam_rate.hz
-            scout_hz   = self._scout_rate.hz
-            cam_w      = self._cam_w
-            cam_h      = self._cam_h
-            cam_enc    = self._cam_enc
-            scout_vel  = self._scout_vel
-            scout_stat = dict(self._scout_status)
+            imu          = self._imu
+            gps          = self._gps
+            imu_hz       = self._imu_rate.hz
+            gps_hz       = self._gps_rate.hz
+            cam_hz       = self._cam_rate.hz
+            scout_hz     = self._scout_rate.hz
+            lidar_hz     = self._lidar_rate.hz
+            cam_w        = self._cam_w
+            cam_h        = self._cam_h
+            cam_enc      = self._cam_enc
+            scout_vel    = self._scout_vel
+            scout_stat   = dict(self._scout_status)
+            lidar_pts    = self._lidar_pts
+            lidar_fields = list(self._lidar_fields)
 
         lines = self._build(
             imu, gps, imu_hz, gps_hz, cam_hz, cam_w, cam_h, cam_enc,
             scout_vel, scout_hz, scout_stat,
+            lidar_hz, lidar_pts, lidar_fields,
         )
 
         if not self._first:
@@ -150,6 +164,7 @@ class MonitorNode(Node):
         imu, gps, imu_hz, gps_hz, cam_hz,
         cam_w, cam_h, cam_enc,
         scout_vel, scout_hz, scout_stat,
+        lidar_hz, lidar_pts, lidar_fields,
     ) -> list[str]:
         W   = 60
         now = datetime.now().strftime("%Y-%m-%d  %H:%M:%S.%f")[:-3]
@@ -260,6 +275,21 @@ class MonitorNode(Node):
             )
         else:
             lines.append(f"  {_R}  \ub300\uae30 \uc911...{_RST}"); lines.append(""); lines.append("")
+
+        lines.append(f"{_DIM}{'─'*W}{_RST}")
+
+        # ── LiDAR ────────────────────────────────────────────────────────
+        lines.append(f"  {bar('LIDAR', _W)}  /points               {hz_str(lidar_hz, 10)}")
+        if lidar_pts > 0:
+            fields_str = " ".join(lidar_fields[:6])
+            lines.append(
+                f"  {_DIM}Pts{_RST}  {_W}{lidar_pts:,}{_RST} points/scan"
+            )
+            lines.append(
+                f"  {_DIM}Fld{_RST}  {_DIM}{fields_str}{_RST}"
+            )
+        else:
+            lines.append(f"  {_R}  대기 중...{_RST}"); lines.append("")
 
         # ── 푸터 ─────────────────────────────────────────────────────────
         lines.append(f"{_B}{_C}{'═'*W}{_RST}")
