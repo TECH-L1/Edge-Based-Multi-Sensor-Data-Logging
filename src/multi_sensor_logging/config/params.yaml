@@ -30,9 +30,11 @@
   ros__parameters:
     can_bitrate: 500000
 
-/ouster_node:
+/os_driver:
   ros__parameters:
     sensor_hostname: "169.254.80.145"
+    udp_dest: "169.254.80.100"
     lidar_mode: "1024x10"
     timestamp_mode: "TIME_FROM_ROS_TIME"
     ptp_utc_tai_offset: -37.0
+    use_system_default_qos: true

@@ -52,6 +52,7 @@ fi
 # ── 이전 프로세스 정리 ──────────────────────────────────────────────────────
 pkill -f "multi_sensor_logging" 2>/dev/null || true
 pkill -f "ros2 bag record"      2>/dev/null || true
+pkill -f "os_driver"            2>/dev/null || true
 sleep 1
 
 # ── 종료 핸들러 ─────────────────────────────────────────────────────────────
